@@ -56,21 +56,11 @@ def create_local_device(rm):
     device.enable(libevdev.EV_KEY.BTN_1)
     device.enable(libevdev.EV_KEY.BTN_2)
 
+    # pen axes only.  Declaring multitouch (ABS_MT_*) axes leaves the cursor stuck at
+    # (0, 0) with recent libinput, since touch events are never forwarded (#107)
     inputs = (
-        # touch inputs
-        (libevdev.EV_ABS.ABS_MT_POSITION_X, *rm.touch_x),
-        (libevdev.EV_ABS.ABS_MT_POSITION_Y, *rm.touch_y),
-        (libevdev.EV_ABS.ABS_MT_PRESSURE, *rm.touch_pressure),
-        (libevdev.EV_ABS.ABS_MT_TOUCH_MAJOR, *rm.touch_major),
-        (libevdev.EV_ABS.ABS_MT_TOUCH_MINOR, *rm.touch_minor),
-        (libevdev.EV_ABS.ABS_MT_ORIENTATION, *rm.touch_orient),
-        (libevdev.EV_ABS.ABS_MT_SLOT, *rm.touch_slot),
-        (libevdev.EV_ABS.ABS_MT_TOOL_TYPE, *rm.touch_tool),
-        (libevdev.EV_ABS.ABS_MT_TRACKING_ID, *rm.touch_trackid),
-
-        # pen inputs
-        (libevdev.EV_ABS.ABS_X, *rm.pen_x), # cyttps5_mt driver
-        (libevdev.EV_ABS.ABS_Y, *rm.pen_y), # cyttsp5_mt
+        (libevdev.EV_ABS.ABS_X, *rm.pen_x),
+        (libevdev.EV_ABS.ABS_Y, *rm.pen_y),
         (libevdev.EV_ABS.ABS_PRESSURE, *rm.pen_pressure),
         (libevdev.EV_ABS.ABS_DISTANCE, *rm.pen_distance),
         (libevdev.EV_ABS.ABS_TILT_X, *rm.pen_tilt_x),
