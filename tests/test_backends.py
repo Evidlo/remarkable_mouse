@@ -25,6 +25,15 @@ EXPECTED = {
     ('pynput', reMarkablePro): [(250, 1114), (250, 614), (1126, 614), (1126, 614)],
     ('evdev', reMarkable2): [19967, 15679, 15967, 6345],
     ('evdev', reMarkablePro): [0, 15830, 1457, 8718],
+    # pointer flags: hover, pen down, drag, pen up
+    ('winpen', reMarkable2): [
+        (1828, 1076, '0x20002'), (1462, 1076, '0x10006'),
+        (1462, 435, '0x20006'), (1462, 435, '0x40002'),
+    ],
+    ('winpen', reMarkablePro): [
+        (250, 1114, '0x20002'), (250, 613, '0x10006'),
+        (1126, 613, '0x20006'), (1126, 613, '0x40002'),
+    ],
 }
 
 
@@ -32,11 +41,12 @@ def run(backend, cls):
     """Run a backend's read_tablet on EVENTS until the stream is exhausted
 
     Args:
-        backend (str): 'pynput' or 'evdev'
+        backend (str): 'pynput', 'evdev' or 'winpen'
         cls (type): reMarkable device class
 
     Returns:
-        list: mouse positions (pynput) or ABS_X/ABS_Y values sent (evdev)
+        list: mouse positions (pynput), ABS_X/ABS_Y values sent (evdev) or
+            positions and pointer flags injected (winpen)
     """
     rm = cls()
     data = b''.join(struct.pack(rm.e_format, 0, 0, *e) for e in EVENTS)
@@ -49,9 +59,15 @@ def run(backend, cls):
     mouse = mock.Mock(position=(0, 0))
     mouse.move = lambda x, y: out.append((round(x), round(y)))
     pynput = mock.Mock(mouse=mock.Mock(Controller=lambda: mouse))
+    user32 = mock.MagicMock()
+    user32.InjectSyntheticPointerInput = lambda h, ref, n: out.append((
+        (p := ref._obj.penInfo.pointerInfo).ptPixelLocation.x,
+        p.ptPixelLocation.y, hex(p.pointerFlags)
+    )) or True
     modules = {'libevdev': lib, 'pynput': pynput, 'pynput.mouse': pynput.mouse}
     with mock.patch.dict(sys.modules, modules), \
          mock.patch.object(cls, 'pen', stream), \
+         mock.patch('ctypes.WinDLL', return_value=user32, create=True), \
          mock.patch(f'remarkable_mouse.{backend}.get_monitor', return_value=MONITOR):
         mod = __import__(f'remarkable_mouse.{backend}', fromlist=['read_tablet'])
         with pytest.raises(struct.error):

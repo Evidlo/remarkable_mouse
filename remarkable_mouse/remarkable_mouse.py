@@ -2,6 +2,7 @@
 # Use reMarkable as mouse input
 
 import argparse
+import importlib
 import logging
 import os
 import sys
@@ -168,7 +169,14 @@ def main():
         parser.add_argument('--monitor', default=0, type=int, metavar='NUM', help="monitor to output to")
         parser.add_argument('--region', action='store_true', default=False, help="Use a GUI to position the output area. Overrides --monitor")
         parser.add_argument('--threshold', metavar='THRESH', default=600, type=int, help="stylus pressure threshold (default 600)")
-        parser.add_argument('--evdev', action='store_true', default=False, help="use evdev to support pen pressure (requires root, Linux only)")
+        parser.add_argument(
+            '--pressure', action='store_true', default=False,
+            help="support pen pressure on Linux (evdev, requires root) or Windows"
+        )
+        parser.add_argument(
+            '--evdev', action='store_true', default=False,
+            help="(deprecated) alias for --pressure"
+        )
         parser.add_argument(
             '--stopui', action='store_true', default=False,
             help="forcibly stop reMarkable UI while connected (DOES NOT SAVE OPEN DOCUMENTS)"
@@ -205,11 +213,15 @@ def main():
 
         # ----- Handle events -----
 
-        if args.evdev:
-            from remarkable_mouse.evdev import read_tablet
-
-        else:
-            from remarkable_mouse.pynput import read_tablet
+        pressure_backends = {'linux': 'evdev', 'win32': 'winpen'}
+        backend = (
+            pressure_backends.get(sys.platform, 'pynput')
+            if args.pressure or args.evdev else 'pynput'
+        )
+        if (args.pressure or args.evdev) and backend == 'pynput':
+            log.warning(f"Pen pressure not supported on {sys.platform}")
+        log.debug(f"Using {backend} backend")
+        read_tablet = importlib.import_module(f'remarkable_mouse.{backend}').read_tablet
 
         read_tablet(
             rm,

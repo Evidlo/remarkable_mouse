@@ -19,7 +19,7 @@ pip install remarkable-mouse
 remouse
 ```
 
-By default, `10.11.99.1` is used as the address.  Find your password in the reMarkable's [settings menu](https://remarkable.guide/guide/access/ssh.html).  If you are on Linux using X11, you can use the `--evdev` option for pressure support.
+By default, `10.11.99.1` is used as the address.  Find your password in the reMarkable's [settings menu](https://remarkable.guide/guide/access/ssh.html).  On Linux (X11) or Windows, you can use the `--pressure` option for pressure support.
 
 To use the `--region` flag, you may need to install the `python3-tk` or `python3-tkinter` package with your package manager.
 
@@ -39,17 +39,23 @@ ssh-copy-id -i ~/.ssh/remarkable.pub root@10.11.99.1
 remouse
 ```
 
-running with pressure sensitivity (Linux only)
+running with pressure sensitivity (Linux)
 
 ``` bash
-sudo --preserve-env=USER,PATH env remouse --evdev
+sudo --preserve-env=USER,PATH env remouse --pressure
+```
+
+running with pressure sensitivity (Windows)
+
+``` bash
+remouse --pressure
 ```
 
 # Usage
 
 ```
 usage: remouse [-h] [--debug] [--key PATH] [--use_agent] [--password PASSWORD] [--address ADDRESS] [--mode {fit,fill,stretch}] [--orientation {top,left,right,bottom}] [--monitor NUM] [--region]
-               [--threshold THRESH] [--evdev] [--stopui]
+               [--threshold THRESH] [--pressure] [--evdev] [--stopui]
 
 use reMarkable tablet as a mouse input
 
@@ -68,7 +74,8 @@ optional arguments:
   --monitor NUM         monitor to output to
   --region              Use a GUI to position the output area. Overrides --monitor
   --threshold THRESH    stylus pressure threshold (default 600)
-  --evdev               use evdev to support pen pressure (requires root, Linux only)
+  --pressure            support pen pressure on Linux (evdev, requires root) or Windows
+  --evdev               (deprecated) alias for --pressure
   --stopui              forcibly stop reMarkable UI while connected (DOES NOT SAVE OPEN DOCUMENTS)
 ```
 
