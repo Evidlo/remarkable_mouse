@@ -1,6 +1,6 @@
 # remarkable_mouse
 
-Use your reMarkable as a graphics tablet.
+Use your reMarkable 1, 2 & Pro as a graphics tablet.
 
 Special thanks to [canselcik](https://github.com/canselcik/libremarkable) and [LinusCDE](https://github.com/LinusCDE/rmWacomToMouse) for inspiration.
 
