@@ -5,9 +5,7 @@ import argparse
 import logging
 import os
 import sys
-import struct
 from getpass import getpass
-from itertools import cycle
 
 import paramiko
 import paramiko.agent

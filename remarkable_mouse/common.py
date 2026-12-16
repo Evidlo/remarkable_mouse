@@ -5,6 +5,7 @@ import logging
 import struct
 import sys
 from screeninfo import get_monitors, Monitor
+from socket import timeout as TimeoutError
 
 from .codes import codes, types
 
@@ -42,7 +43,7 @@ class reMarkable1:
     button_file = '/dev/input/event1'
     # struct parsing format for evdev events
     e_format = '2IHHi'
-    e_sz = struct.calcsize(e_format)
+    e_size = struct.calcsize(e_format)
 
     # stylus evdev settings (min, max, resolution)
     touch_x = ev(0, 20967, 100) # touchscreen X coordinate (ABS_MT_POSITION_X)
@@ -69,20 +70,20 @@ class reMarkable1:
     @property
     def pen(self):
         """(paramiko.ChannelFile) pen stream"""
-        cmd = f'dd bs={self.e_sz} if={self.pen_file}'
-        return self.client.exec_command(cmd, bufsize=self.e_sz, timeout=0)[1]
+        cmd = f'dd bs={self.e_size} if={self.pen_file}'
+        return self.client.exec_command(cmd, bufsize=self.e_size, timeout=0)[1]
 
     @property
     def touch(self):
         """(paramiko.ChannelFile) touch stream"""
-        cmd = f'dd bs={self.e_sz} if={self.touch_file}'
-        return self.client.exec_command(cmd, bufsize=self.e_sz, timeout=0)[1]
+        cmd = f'dd bs={self.e_size} if={self.touch_file}'
+        return self.client.exec_command(cmd, bufsize=self.e_size, timeout=0)[1]
 
     @property
     def button(self):
         """(paramiko.ChannelFile) button stream"""
-        cmd = f'dd bs={self.e_sz} if={self.button_file}'
-        return self.client.exec_command(cmd, bufsize=self.e_sz, timeout=0)[1]
+        cmd = f'dd bs={self.e_size} if={self.button_file}'
+        return self.client.exec_command(cmd, bufsize=self.e_size, timeout=0)[1]
 
     def remap(self, x, y, max_x, max_y, monitor_width,
             monitor_height, mode, orientation):
@@ -121,6 +122,30 @@ class reMarkable1:
             scaling_y * (y - (max_y - monitor_height / scaling_y) / 2)
         )
 
+    def get_events(self):
+        """Parse evdev events from the device and yield them
+
+        Yields:
+            e_type (int)
+            e_code (int)
+            e_value (int)
+        """
+        stream = self.pen
+        while True:
+            try:
+                # read evdev events from file stream
+                data = stream.read(self.e_size)
+            except TimeoutError:
+                continue
+
+            # parse evdev events
+            e_time, e_millis, e_type, e_code, e_value = struct.unpack(self.e_format, data)
+
+            if log.level == logging.DEBUG:
+                log_event(e_time, e_millis, e_type, e_code, e_value)
+
+            yield e_type, e_code, e_value
+
 class reMarkable2(reMarkable1):
     pen_file = '/dev/input/event1'
     touch_file = '/dev/input/event2'
@@ -146,7 +171,7 @@ class reMarkablePro(reMarkable1):
     touch_file = '/dev/input/event3'
     button_file = '/dev/input/event0'
     e_format = 'I4xI4xHHi'
-    e_sz = struct.calcsize(e_format)
+    e_size = struct.calcsize(e_format)
     # stylus evdev settings (min, max, resolution)
     touch_x = ev(0, 2064, 2064) # touchscreen X coordinate (ABS_MT_POSITION_X)
     touch_y = ev(0, 2832, 2832) # touchscreen Y coordinate (ABS_MT_POSITION_Y)
@@ -233,6 +258,7 @@ def get_monitor(region, monitor_num, orientation):
             monitor = get_monitors()[monitor_num]
         except IndexError:
             log.error(f"Monitor {monitor_num} not found.  Only {len(get_monitors())} detected.")
+            sys.exit(1)
 
     log.debug(f"Chose monitor: {monitor}")
     log.debug(f"Screen size: ({max_x}, {max_y})")
@@ -307,7 +333,7 @@ def log_event(e_time, e_millis, e_type, e_code, e_value):
     log.debug('{}.{:0>6} - {: <9} {: <15} {: >6}'.format(
         e_time,
         e_millis,
-        types[e_type],
-        codes[e_type][e_code],
+        types.get(e_type, e_type),
+        codes.get(e_type, {}).get(e_code, e_code),
         e_value
     ))

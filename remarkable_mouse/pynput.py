@@ -1,18 +1,10 @@
 import logging
-import struct
-from screeninfo import get_monitors
 
-# from .codes import EV_SYN, EV_ABS, ABS_X, ABS_Y, BTN_TOUCH
 from .codes import codes
-from .common import get_monitor, log_event
+from .common import get_monitor
 
 logging.basicConfig(format='%(message)s')
 log = logging.getLogger('remouse')
-
-# wacom digitizer dimensions
-# touchscreen dimensions
-# finger_width = 767
-# finger_height = 1023
 
 def read_tablet(rm, *, orientation, monitor_num, region, threshold, mode):
     """Loop forever and map evdev events to mouse
@@ -35,19 +27,8 @@ def read_tablet(rm, *, orientation, monitor_num, region, threshold, mode):
 
     x = y = 0
 
-    stream = rm.pen
-    while True:
-        try:
-            # read evdev events from file stream
-            data = stream.read(struct.calcsize(rm.e_format))
-        except TimeoutError:
-            continue
-
-        # parse evdev events
-        e_time, e_millis, e_type, e_code, e_value = struct.unpack(rm.e_format, data)
-
-        if log.level == logging.DEBUG:
-            log_event(e_time, e_millis, e_type, e_code, e_value)
+    # read evdev events
+    for e_type, e_code, e_value in rm.get_events():
 
         try:
             # handle x direction
@@ -76,5 +57,5 @@ def read_tablet(rm, *, orientation, monitor_num, region, threshold, mode):
                     monitor.x + mapped_x - mouse.position[0],
                     monitor.y + mapped_y - mouse.position[1]
                 )
-        except KeyError as e:
+        except KeyError:
             log.debug(f"Invalid evdev event: type:{e_type} code:{e_code}")

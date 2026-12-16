@@ -1,14 +1,7 @@
 import logging
-import struct
-import subprocess
-from screeninfo import get_monitors
-import time
-from itertools import cycle
-from socket import timeout as TimeoutError
-import libevdev
 
 from .codes import codes, types
-from .common import get_monitor, log_event
+from .common import get_monitor
 
 logging.basicConfig(format='%(message)s')
 log = logging.getLogger('remouse')
@@ -86,29 +79,17 @@ def read_tablet(rm, *, orientation, monitor_num, region, threshold, mode):
         threshold (int): pressure threshold
         mode (str): mapping mode
     """
+    import libevdev
 
     local_device = create_local_device(rm)
     log.debug("Created virtual input device '{}'".format(local_device.devnode))
 
     monitor, (tot_width, tot_height) = get_monitor(region, monitor_num, orientation)
 
-    pending_events = []
-
     x = y = 0
 
-    stream = rm.pen
-    while True:
-        try:
-            # read evdev events from file stream
-            data = stream.read(struct.calcsize(rm.e_format))
-        except TimeoutError:
-            continue
-
-        # parse evdev events
-        e_time, e_millis, e_type, e_code, e_value = struct.unpack(rm.e_format, data)
-
-        if log.level == logging.DEBUG:
-            log_event(e_time, e_millis, e_type, e_code, e_value)
+    # read evdev events
+    for e_type, e_code, e_value in rm.get_events():
 
         try:
             # intercept EV_ABS events and modify coordinates
@@ -142,7 +123,7 @@ def read_tablet(rm, *, orientation, monitor_num, region, threshold, mode):
                 if codes[e_type][e_code] == 'ABS_Y':
                     e_value = int(mapped_y)
 
-        except KeyError as e:
+        except KeyError:
             log.debug(f"Invalid evdev event: type:{e_type} code:{e_code}")
 
         # pass events directly to libevdev
