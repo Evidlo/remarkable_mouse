@@ -1,3 +1,8 @@
+# 7.4.0 - 2026-12-16
+- GNOME Settings recognizes reMarkable as a Wacom tablet in --pressure mode on Linux (#26)
+- fix hang on macOS when detecting monitors (#83)
+- only package source files in sdist/wheel
+
 # 7.3.0 - 2026-12-16
 - merge Windows API support (--pressure) (#97)
 - better device detection for rmpro (#96, #109, #94)
