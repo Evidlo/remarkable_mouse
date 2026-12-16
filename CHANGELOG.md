@@ -1,3 +1,8 @@
+# 7.3.0 - 2026-12-16
+- merge Windows API support (--pressure) (#97)
+- better device detection for rmpro (#96, #109, #94)
+- logging bugfixes
+
 # 7.2.1 - 2026-05-04
 - merge rmpro support
 - catch TypeError on unknown evdev codes
