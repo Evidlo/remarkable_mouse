@@ -4,7 +4,7 @@ from collections import namedtuple
 import logging
 import struct
 import sys
-from screeninfo import get_monitors, Monitor
+from screeninfo import get_monitors, Enumerator, Monitor
 from socket import timeout as TimeoutError
 
 from .codes import codes, types
@@ -239,9 +239,12 @@ def get_monitor(region, monitor_num, orientation):
         (width, height): total size of all screens put together
     """
 
+    # screeninfo's autodetection can hang on macOS, so select its enumerator explicitly
+    monitors = get_monitors({'darwin': Enumerator.OSX}.get(sys.platform))
+
     # compute size of box encompassing all screens
     max_x, max_y = 0, 0
-    for m in get_monitors():
+    for m in monitors:
         x = m.x + m.width
         y = m.y + m.height
         max_x = max(x, max_x)
@@ -255,9 +258,9 @@ def get_monitor(region, monitor_num, orientation):
         )
     else:
         try:
-            monitor = get_monitors()[monitor_num]
+            monitor = monitors[monitor_num]
         except IndexError:
-            log.error(f"Monitor {monitor_num} not found.  Only {len(get_monitors())} detected.")
+            log.error(f"Monitor {monitor_num} not found.  Only {len(monitors)} detected.")
             sys.exit(1)
 
     log.debug(f"Chose monitor: {monitor}")
