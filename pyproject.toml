@@ -29,3 +29,9 @@ Homepage = "https://github.com/evidlo/remarkable_mouse"
 [project.scripts]
 remarkable-mouse = "remarkable_mouse.remarkable_mouse:main"
 remouse = "remarkable_mouse.remarkable_mouse:main"
+
+[tool.hatch.build.targets.sdist]
+include = ["remarkable_mouse/*.py", "tests", "README.md", "CHANGELOG.md", "LICENSE"]
+
+[tool.hatch.build.targets.wheel]
+include = ["remarkable_mouse/*.py"]

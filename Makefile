@@ -2,7 +2,7 @@
 # makefile for building
 
 .PHONY: dist
-dist:
+dist: clean
 	python -m build
 
 .PHONY: pypi
@@ -11,4 +11,4 @@ pypi: dist
 
 .PHONY: clean
 clean:
-	rm dist/*
+	rm -rf dist build
