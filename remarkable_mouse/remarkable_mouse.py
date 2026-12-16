@@ -30,11 +30,11 @@ def connect_rm(*, address, key, password, use_agent=False):
         address (str): address to reMarkable
         key (str, optional): path to reMarkable ssh key
         password (str, optional): reMarkable ssh password
-        use_agent (bool, optional): use the ssh agent to load keys, if key and password are not provided.
+        use_agent (bool, optional): use the ssh agent to load keys if key and
+            password are not provided
     Returns:
-        (paramiko.ChannelFile): read-only stream of pen events
-        (paramiko.ChannelFile): read-only stream of touch events
-        (paramiko.ChannelFile): read-only stream of button events
+        (reMarkable1 | reMarkable2 | reMarkablePro): detected device, holding the
+            SSH client and providing pen/touch/button event streams
     """
     log.debug("Connecting to input '{}'".format(address))
 
@@ -94,8 +94,12 @@ def connect_rm(*, address, key, password, use_agent=False):
             "Password for '{}': ".format(address)
         )
         pkey = None
-    
-    disabled_algorithms = dict(pubkeys=["rsa-sha2-512", "rsa-sha2-256"]) if (not use_agent) else None
+
+    # agent keys may require rsa-sha2, which old reMarkable dropbear versions lack
+    disabled_algorithms = (
+        None if use_agent
+        else dict(pubkeys=["rsa-sha2-512", "rsa-sha2-256"])
+    )
     client.connect(
         address,
         username='root',
@@ -121,28 +125,41 @@ def connect_rm(*, address, key, password, use_agent=False):
     elif pen_file == '/dev/input/event1':
         # rM 2
         rm = reMarkable2(client)
-    elif pen_file == '/dev/input/event2':
-        # rM Pro
-        rm = reMarkablePro(client)
-    elif pen_file == '/dev/input/event3':
-        # rM Pro (seems to be a new software version)
+    elif pen_file in ('/dev/input/event2', '/dev/input/event3'):
+        # rM Pro (touchscreen0 points to event3 on software 3.16+)
         rm = reMarkablePro(client)
     else:
         raise ValueError(f"Could not detect reMarkable version. {pen_file}")
 
-    log.debug("Detected {type(rm).__name__}")
+    log.debug(f"Detected {type(rm).__name__}")
     log.debug(f'Pen:{rm.pen_file}\nTouch:{rm.touch_file}\nButton:{rm.button_file}')
 
-    return rm, client
+    return rm
+
+def run_remote(client, cmd):
+    """Run a command on the reMarkable and block until it exits.
+
+    Args:
+        client (paramiko.SSHClient): active SSH connection to the device
+        cmd (str): shell command to run
+
+    Returns:
+        (int): exit status of the command
+    """
+    _, stdout, _ = client.exec_command(cmd)
+    return stdout.channel.recv_exit_status()
 
 def main():
-    client = None
+    rm = None
     ui_stopped = False
     try:
         parser = argparse.ArgumentParser(description="use reMarkable tablet as a mouse input")
         parser.add_argument('--debug', action='store_true', default=False, help="enable debug messages")
         parser.add_argument('--key', type=str, metavar='PATH', help="ssh private key")
-        parser.add_argument('--use_agent', action='store_true', default=False, help="use ssh agent to load keys when not supplying a key or password")
+        parser.add_argument(
+            '--use_agent', action='store_true', default=False,
+            help="use ssh agent to load keys when not supplying a key or password"
+        )
         parser.add_argument('--password', default=None, type=str, help="ssh password")
         parser.add_argument('--address', default='10.11.99.1', type=str, help="device address")
         parser.add_argument('--mode', default='fill', choices=['fit', 'fill', 'stretch'], help="""Scale setting.
@@ -154,7 +171,10 @@ def main():
         parser.add_argument('--region', action='store_true', default=False, help="Use a GUI to position the output area. Overrides --monitor")
         parser.add_argument('--threshold', metavar='THRESH', default=600, type=int, help="stylus pressure threshold (default 600)")
         parser.add_argument('--evdev', action='store_true', default=False, help="use evdev to support pen pressure (requires root, Linux only)")
-        parser.add_argument('--stopui', action='store_true', default=False, help="forcibly stop reMarkable UI when connecting (DOES NOT SAVE OPEN DOCUMENTS)")
+        parser.add_argument(
+            '--stopui', action='store_true', default=False,
+            help="forcibly stop reMarkable UI while connected (DOES NOT SAVE OPEN DOCUMENTS)"
+        )
 
         args = parser.parse_args()
 
@@ -166,7 +186,7 @@ def main():
 
         # ----- Connect to device -----
 
-        rm, client = connect_rm(
+        rm = connect_rm(
             address=args.address,
             key=args.key,
             password=args.password,
@@ -177,9 +197,13 @@ def main():
         if args.stopui:
             print("--stopui argument passed. Forcibly stopping reMarkable UI...")
             print("UI will be restarted when remarkable_mouse is exited.")
-            print("If connection is lost before UI restarts, hold the reMarkable power button for 10 seconds, wait 5 seconds, then hold for 2 seconds, to reboot the device.")
+            print(
+                "If connection is lost before UI restarts, reboot the device by holding "
+                "the power button for 10 seconds, waiting 5 seconds, then holding it "
+                "for 2 seconds."
+            )
             ui_stopped = True
-            client.exec_command('systemctl stop xochitl')
+            run_remote(rm.client, 'systemctl stop xochitl')
 
         # ----- Handle events -----
 
@@ -209,7 +233,11 @@ def main():
     finally:
         if ui_stopped:
             print("Restarting reMarkable UI...")
-            client.exec_command('systemctl start xochitl')
+            try:
+                run_remote(rm.client, 'systemctl start xochitl')
+            except Exception as e:
+                log.error(f"Failed to restart reMarkable UI: {e}")
+                log.error("Run 'systemctl start xochitl' on the device or reboot it")
 
 if __name__ == '__main__':
     main()

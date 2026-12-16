@@ -48,8 +48,8 @@ sudo --preserve-env=USER,PATH env remouse --evdev
 # Usage
 
 ```
-usage: remouse [-h] [--debug] [--key PATH] [--password PASSWORD] [--address ADDRESS] [--mode {fit,fill,stretch}] [--orientation {top,left,right,bottom}] [--monitor NUM] [--region] [--threshold THRESH]
-               [--evdev]
+usage: remouse [-h] [--debug] [--key PATH] [--use_agent] [--password PASSWORD] [--address ADDRESS] [--mode {fit,fill,stretch}] [--orientation {top,left,right,bottom}] [--monitor NUM] [--region]
+               [--threshold THRESH] [--evdev] [--stopui]
 
 use reMarkable tablet as a mouse input
 
@@ -57,6 +57,7 @@ optional arguments:
   -h, --help            show this help message and exit
   --debug               enable debug messages
   --key PATH            ssh private key
+  --use_agent           use ssh agent to load keys when not supplying a key or password
   --password PASSWORD   ssh password
   --address ADDRESS     device address
   --mode {fit,fill,stretch}
@@ -68,5 +69,6 @@ optional arguments:
   --region              Use a GUI to position the output area. Overrides --monitor
   --threshold THRESH    stylus pressure threshold (default 600)
   --evdev               use evdev to support pen pressure (requires root, Linux only)
+  --stopui              forcibly stop reMarkable UI while connected (DOES NOT SAVE OPEN DOCUMENTS)
 ```
 
