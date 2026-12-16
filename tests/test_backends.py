@@ -67,6 +67,7 @@ def run(backend, cls):
     modules = {'libevdev': lib, 'pynput': pynput, 'pynput.mouse': pynput.mouse}
     with mock.patch.dict(sys.modules, modules), \
          mock.patch.object(cls, 'pen', stream), \
+         mock.patch('remarkable_mouse.evdev.install_libwacom_file', create=True), \
          mock.patch('ctypes.WinDLL', return_value=user32, create=True), \
          mock.patch(f'remarkable_mouse.{backend}.get_monitor', return_value=MONITOR):
         mod = __import__(f'remarkable_mouse.{backend}', fromlist=['read_tablet'])

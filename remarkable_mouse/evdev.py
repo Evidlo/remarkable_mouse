@@ -1,10 +1,29 @@
 import logging
+import pathlib
+import shutil
 
 from .codes import codes, types
 from .common import get_monitor
 
 logging.basicConfig(format='%(message)s')
 log = logging.getLogger('remouse')
+
+def install_libwacom_file():
+    """Install remarkable.tablet so GNOME recognizes the virtual pen as a tablet
+
+    Only installs if libwacom is present and the file isn't installed already.
+    Failure is logged and otherwise ignored since the file is optional.
+    """
+    src = pathlib.Path(__file__).with_name('remarkable.tablet')
+    dest = pathlib.Path('/etc/libwacom/remarkable.tablet')
+    if not pathlib.Path('/usr/share/libwacom').exists() or dest.exists():
+        return
+    try:
+        dest.parent.mkdir(exist_ok=True)
+        shutil.copy(src, dest)
+        log.info(f"Installed {dest}.  Log out and back in for GNOME to detect the tablet")
+    except OSError as e:
+        log.debug(f"Could not install {dest}: {e}")
 
 def create_local_device(rm):
     """
@@ -23,7 +42,7 @@ def create_local_device(rm):
     device.id = {
         'bustype': 0x03, # usb
         'vendor': 0x056a, # wacom
-        'product': 0,
+        'product': 0x0004, # matched by remarkable.tablet, unused by real Wacom devices
         'version': 54
     }
 
@@ -81,6 +100,7 @@ def read_tablet(rm, *, orientation, monitor_num, region, threshold, mode):
     """
     import libevdev
 
+    install_libwacom_file()
     local_device = create_local_device(rm)
     log.debug("Created virtual input device '{}'".format(local_device.devnode))
 

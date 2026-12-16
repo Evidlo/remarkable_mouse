@@ -1,0 +1,22 @@
+# libwacom description of the virtual pen created by `remouse --pressure` on Linux
+#
+# Lets GNOME treat the reMarkable as a Wacom-style tablet (stylus settings in
+# Settings > Wacom Tablet).  Monitor mapping and orientation are already
+# applied by remarkable_mouse, so leave those GNOME settings at their defaults.
+#
+# Must match the id set in evdev.py:create_local_device()
+# https://github.com/linuxwacom/libwacom/blob/master/data/wacom.example
+
+[Device]
+Name=reMarkable pen
+DeviceMatch=usb|056a|0004;
+Class=Bamboo
+IntegratedIn=
+Styli=@generic-with-eraser;
+
+[Features]
+Stylus=true
+Reversible=false
+Touch=false
+Ring=false
+Buttons=0

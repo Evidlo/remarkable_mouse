@@ -79,3 +79,7 @@ optional arguments:
   --stopui              forcibly stop reMarkable UI while connected (DOES NOT SAVE OPEN DOCUMENTS)
 ```
 
+
+# GNOME Integration
+
+When run with `--pressure` on Linux, remarkable_mouse installs [remarkable.tablet](remarkable_mouse/remarkable.tablet) into `/etc/libwacom/` (if libwacom is present) so GNOME Settings shows the reMarkable under *Wacom Tablet* with stylus settings.  Log out and back in after the first run for GNOME to pick it up.  Monitor mapping and orientation are handled by remarkable_mouse, so leave those GNOME settings at their defaults.
