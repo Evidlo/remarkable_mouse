@@ -112,23 +112,25 @@ def connect_rm(*, address, key, password, use_agent=False):
 
     paramiko.agent.AgentRequestHandler(session)
 
-    pen_file = client.exec_command(
-        'readlink -f /dev/input/touchscreen0'
-    )[1].read().decode('utf8').rstrip('\n')
+    def read_remote(cmd):
+        """Run a command on the reMarkable and return its stripped output"""
+        return client.exec_command(cmd)[1].read().decode('utf8').strip()
+
+    arch = read_remote('uname -m')
+    pen_file = read_remote('readlink -f /dev/input/touchscreen0')
 
     # detect reMarkable version
+    # rM Pro is 64-bit (aarch64), rM 1 and rM 2 are 32-bit (armv7l)
     # https://github.com/Eeems/oxide/issues/48#issuecomment-690830572
-    if pen_file == '/dev/input/event0':
-        # rM 1
-        rm = reMarkable1(client)
-    elif pen_file == '/dev/input/event1':
-        # rM 2
-        rm = reMarkable2(client)
-    elif pen_file in ('/dev/input/event2', '/dev/input/event3'):
-        # rM Pro (touchscreen0 points to event3 on software 3.16+)
+    if arch == 'aarch64':
         rm = reMarkablePro(client)
+    elif pen_file == '/dev/input/event0':
+        rm = reMarkable1(client)
+    elif pen_file in ('/dev/input/event1', '/dev/input/event3'):
+        # touchscreen0 points to event3 on rM 2 software 3.27+
+        rm = reMarkable2(client)
     else:
-        raise ValueError(f"Could not detect reMarkable version. {pen_file}")
+        raise ValueError(f"Could not detect reMarkable version. {arch} {pen_file}")
 
     log.debug(f"Detected {type(rm).__name__}")
     log.debug(f'Pen:{rm.pen_file}\nTouch:{rm.touch_file}\nButton:{rm.button_file}')
