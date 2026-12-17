@@ -2,7 +2,6 @@ import logging
 import pathlib
 import shutil
 
-from .codes import codes, types
 from .common import get_monitor
 
 logging.basicConfig(format='%(message)s')
@@ -56,19 +55,8 @@ def create_local_device(rm):
     device.enable(libevdev.EV_KEY.BTN_1)
     device.enable(libevdev.EV_KEY.BTN_2)
 
+    # Unused multitouch axes make libinput report the pen at (0, 0).
     inputs = (
-        # touch inputs
-        (libevdev.EV_ABS.ABS_MT_POSITION_X, *rm.touch_x),
-        (libevdev.EV_ABS.ABS_MT_POSITION_Y, *rm.touch_y),
-        (libevdev.EV_ABS.ABS_MT_PRESSURE, *rm.touch_pressure),
-        (libevdev.EV_ABS.ABS_MT_TOUCH_MAJOR, *rm.touch_major),
-        (libevdev.EV_ABS.ABS_MT_TOUCH_MINOR, *rm.touch_minor),
-        (libevdev.EV_ABS.ABS_MT_ORIENTATION, *rm.touch_orient),
-        (libevdev.EV_ABS.ABS_MT_SLOT, *rm.touch_slot),
-        (libevdev.EV_ABS.ABS_MT_TOOL_TYPE, *rm.touch_tool),
-        (libevdev.EV_ABS.ABS_MT_TRACKING_ID, *rm.touch_trackid),
-
-        # pen inputs
         (libevdev.EV_ABS.ABS_X, *rm.pen_x), # cyttps5_mt driver
         (libevdev.EV_ABS.ABS_Y, *rm.pen_y), # cyttsp5_mt
         (libevdev.EV_ABS.ABS_PRESSURE, *rm.pen_pressure),
@@ -88,7 +76,7 @@ def create_local_device(rm):
     return device.create_uinput_device()
 
 
-def read_tablet(rm, *, orientation, monitor_num, region, threshold, mode):
+def read_tablet(rm, *, orientation, monitor_num, region, threshold, mode, wayland=False):
     """Pipe rM evdev events to local device
 
     Args:
@@ -100,54 +88,45 @@ def read_tablet(rm, *, orientation, monitor_num, region, threshold, mode):
     """
     import libevdev
 
+    if wayland:
+        from .wayland import get_monitor as get_wayland_monitor
+        monitor, (width, height) = get_wayland_monitor(region, monitor_num)
+    else:
+        monitor, (width, height) = get_monitor(region, monitor_num, orientation)
+    log.debug("Mapping to %s on a %dx%d desktop", monitor, width, height)
+
     install_libwacom_file()
     local_device = create_local_device(rm)
-    log.debug("Created virtual input device '{}'".format(local_device.devnode))
+    log.debug("Created virtual input device '%s'", local_device.devnode)
 
-    monitor, (tot_width, tot_height) = get_monitor(region, monitor_num, orientation)
-
+    mx, my = rm.pen_x.max, rm.pen_y.max
     x = y = 0
 
-    # read evdev events
-    for e_type, e_code, e_value in rm.get_events():
+    def coordinates():
+        px, py = rm.remap(x, y, mx, my, monitor.width, monitor.height, mode, orientation)
+        if wayland:
+            # Fill can crop the tablet. Keep the pen within the chosen output.
+            px = min(monitor.width - 1, max(0, px))
+            py = min(monitor.height - 1, max(0, py))
+        return int((monitor.x + px) * mx / width), int((monitor.y + py) * my / height)
 
-        try:
-            # intercept EV_ABS events and modify coordinates
-            if types[e_type] == 'EV_ABS':
-                # handle x direction
-                if codes[e_type][e_code] == 'ABS_X':
-                    x = e_value
-
-                # handle y direction
-                if codes[e_type][e_code] == 'ABS_Y':
-                    y = e_value
-
-                # map to screen coordinates so that region/monitor/orientation options are applied
-                mapped_x, mapped_y = rm.remap(
-                    x, y,
-                    rm.pen_x.max, rm.pen_y.max,
-                    monitor.width, monitor.height,
-                    mode, orientation
-                )
-
-                mapped_x += monitor.x
-                mapped_y += monitor.y
-
-                # map back to wacom coordinates to reinsert into event
-                mapped_x = mapped_x * rm.pen_x.max / tot_width
-                mapped_y = mapped_y * rm.pen_y.max / tot_height
-
-                # reinsert modified values into evdev event
-                if codes[e_type][e_code] == 'ABS_X':
-                    e_value = int(mapped_x)
-                if codes[e_type][e_code] == 'ABS_Y':
-                    e_value = int(mapped_y)
-
-        except KeyError:
-            log.debug(f"Invalid evdev event: type:{e_type} code:{e_code}")
-
-        # pass events directly to libevdev
-        e_bit = libevdev.evbit(e_type, e_code)
-        e = libevdev.InputEvent(e_bit, value=e_value)
-        local_device.send_events([e])
-
+    for kind, code, value in rm.get_events():
+        bit = libevdev.evbit(kind, code)
+        if kind == 3 and code in (0, 1):  # ABS_X, ABS_Y
+            if code == 0:
+                x = value
+            else:
+                y = value
+            if wayland:
+                continue
+            value = coordinates()[code]
+        if wayland and bit == libevdev.EV_SYN.SYN_REPORT:
+            # Rotation can swap axes, so update both even on single-axis motion.
+            px, py = coordinates()
+            local_device.send_events([
+                libevdev.InputEvent(libevdev.EV_ABS.ABS_X, value=px),
+                libevdev.InputEvent(libevdev.EV_ABS.ABS_Y, value=py),
+                libevdev.InputEvent(bit, value=value),
+            ])
+        else:
+            local_device.send_events([libevdev.InputEvent(bit, value=value)])
