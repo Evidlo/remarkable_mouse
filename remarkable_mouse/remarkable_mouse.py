@@ -167,7 +167,7 @@ def main():
         Stretch: take up both the entire tablet and monitor, but don't maintain aspect ratio.""")
         parser.add_argument('--orientation', default='right', choices=['top', 'left', 'right', 'bottom'], help="position of tablet buttons")
         parser.add_argument('--monitor', default=0, type=int, metavar='NUM', help="monitor to output to")
-        parser.add_argument('--region', action='store_true', default=False, help="Select the output area (drag a rectangle on Hyprland or Sway). Overrides --monitor")
+        parser.add_argument('--region', action='store_true', default=False, help="Select the output area (use slurp on Wayland). Overrides --monitor")
         parser.add_argument('--threshold', metavar='THRESH', default=600, type=int, help="stylus pressure threshold (default 600)")
         parser.add_argument(
             '--pressure', action='store_true', default=False,
@@ -213,17 +213,13 @@ def main():
 
         # ----- Handle events -----
 
+        wayland = sys.platform == 'linux' and bool(os.getenv('WAYLAND_DISPLAY'))
         pressure_backends = {'linux': 'evdev', 'win32': 'winpen'}
-        backend = (
-            pressure_backends.get(sys.platform, 'pynput')
-            if args.pressure or args.evdev else 'pynput'
-        )
-        if (args.pressure or args.evdev) and backend == 'pynput':
-            log.warning(f"Pen pressure not supported on {sys.platform}")
-        if sys.platform == 'linux' and (
-            os.getenv('SWAYSOCK') or os.getenv('HYPRLAND_INSTANCE_SIGNATURE')
-        ):
-            backend = 'wayland'
+        backend = 'pynput'
+        if wayland or args.pressure or args.evdev:
+            backend = pressure_backends.get(sys.platform, 'pynput')
+            if backend == 'pynput':
+                log.warning(f"Pen pressure not supported on {sys.platform}")
         log.debug(f"Using {backend} backend")
         read_tablet = importlib.import_module(f'remarkable_mouse.{backend}').read_tablet
 
@@ -234,6 +230,7 @@ def main():
             region=args.region,
             threshold=args.threshold,
             mode=args.mode,
+            **({"wayland": True} if wayland else {}),
         )
 
     except PermissionError:

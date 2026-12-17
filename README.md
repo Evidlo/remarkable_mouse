@@ -23,21 +23,24 @@ By default, `10.11.99.1` is used as the address.  Find your password in the reMa
 
 On X11, `--region` may require `python3-tk` or `python3-tkinter`.
 
-## Wayland on Hyprland and Sway
+## Wayland
 
 Run `remouse` inside your desktop session with write access to `/dev/uinput`.
-Pressure is enabled automatically. Leave the compositor's tablet mapping at
-its defaults. Monitor numbers start at zero and follow `hyprctl -j monitors`
-or the active outputs in `swaymsg -t get_outputs`.
+The Linux evdev backend enables pressure automatically when `WAYLAND_DISPLAY`
+is set. Leave the compositor's tablet mapping set to the full desktop.
+Monitor numbers start at zero in Wayland output order. The compositor must
+support `xdg-output` for logical positions and sizes, including fractional
+scaling. Use `--debug` to see the selected monitor and desktop dimensions.
 
 ```bash
 remouse --monitor 0
 remouse --region --mode stretch
 ```
 
-With `--region`, install `slurp` and drag a rectangle around the drawing area.
-The rectangle stays fixed on screen. Restart after moving the canvas or
-changing the display layout.
+For `--region`, install `slurp` and drag a rectangle around the drawing area.
+This picker requires layer-shell, available on Hyprland and Sway. On GNOME,
+use `--monitor` instead. The rectangle stays fixed on screen. Restart after
+moving the canvas or changing the display layout.
 
 # Examples
 
@@ -55,7 +58,7 @@ ssh-copy-id -i ~/.ssh/remarkable.pub root@10.11.99.1
 remouse
 ```
 
-running with pressure sensitivity (Linux)
+running with pressure sensitivity (Linux X11)
 
 ``` bash
 sudo --preserve-env=USER,PATH env remouse --pressure
@@ -90,7 +93,7 @@ optional arguments:
   --monitor NUM         monitor to output to
   --region              Use a GUI to position the output area. Overrides --monitor
   --threshold THRESH    stylus pressure threshold (default 600)
-  --pressure            support pen pressure on Linux (evdev, requires root) or Windows
+  --pressure            support pen pressure on Linux (evdev, requires /dev/uinput access) or Windows
   --evdev               (deprecated) alias for --pressure
   --stopui              forcibly stop reMarkable UI while connected (DOES NOT SAVE OPEN DOCUMENTS)
 ```

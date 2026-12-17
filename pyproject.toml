@@ -21,6 +21,7 @@ dependencies = [
     "libevdev",
     "pynput",
     "screeninfo",
+    "pywayland>=0.4.18; sys_platform == 'linux'",
 ]
 
 [project.urls]
