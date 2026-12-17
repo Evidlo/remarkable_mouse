@@ -167,11 +167,11 @@ def main():
         Stretch: take up both the entire tablet and monitor, but don't maintain aspect ratio.""")
         parser.add_argument('--orientation', default='right', choices=['top', 'left', 'right', 'bottom'], help="position of tablet buttons")
         parser.add_argument('--monitor', default=0, type=int, metavar='NUM', help="monitor to output to")
-        parser.add_argument('--region', action='store_true', default=False, help="Use a GUI to position the output area. Overrides --monitor")
+        parser.add_argument('--region', action='store_true', default=False, help="Select the output area (drag a rectangle on Hyprland or Sway). Overrides --monitor")
         parser.add_argument('--threshold', metavar='THRESH', default=600, type=int, help="stylus pressure threshold (default 600)")
         parser.add_argument(
             '--pressure', action='store_true', default=False,
-            help="support pen pressure on Linux (evdev, requires root) or Windows"
+            help="support pen pressure on Linux (evdev, requires /dev/uinput access) or Windows"
         )
         parser.add_argument(
             '--evdev', action='store_true', default=False,
@@ -220,6 +220,10 @@ def main():
         )
         if (args.pressure or args.evdev) and backend == 'pynput':
             log.warning(f"Pen pressure not supported on {sys.platform}")
+        if sys.platform == 'linux' and (
+            os.getenv('SWAYSOCK') or os.getenv('HYPRLAND_INSTANCE_SIGNATURE')
+        ):
+            backend = 'wayland'
         log.debug(f"Using {backend} backend")
         read_tablet = importlib.import_module(f'remarkable_mouse.{backend}').read_tablet
 
@@ -234,7 +238,7 @@ def main():
 
     except PermissionError:
         log.error('Insufficient permissions for creating a virtual input device')
-        log.error('Make sure you run this program as root')
+        log.error('Check write access to /dev/uinput and run in your desktop session')
         sys.exit(1)
     except KeyboardInterrupt:
         pass

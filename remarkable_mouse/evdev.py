@@ -25,7 +25,7 @@ def install_libwacom_file():
     except OSError as e:
         log.debug(f"Could not install {dest}: {e}")
 
-def create_local_device(rm):
+def create_local_device(rm, *, pen_only=False):
     """
     Create a virtual input device on this host that has the same
     characteristics as a Wacom tablet.
@@ -56,8 +56,8 @@ def create_local_device(rm):
     device.enable(libevdev.EV_KEY.BTN_1)
     device.enable(libevdev.EV_KEY.BTN_2)
 
-    inputs = (
-        # touch inputs
+    # Unused multitouch axes make libinput report the pen at (0, 0).
+    touch_inputs = () if pen_only else (
         (libevdev.EV_ABS.ABS_MT_POSITION_X, *rm.touch_x),
         (libevdev.EV_ABS.ABS_MT_POSITION_Y, *rm.touch_y),
         (libevdev.EV_ABS.ABS_MT_PRESSURE, *rm.touch_pressure),
@@ -67,8 +67,8 @@ def create_local_device(rm):
         (libevdev.EV_ABS.ABS_MT_SLOT, *rm.touch_slot),
         (libevdev.EV_ABS.ABS_MT_TOOL_TYPE, *rm.touch_tool),
         (libevdev.EV_ABS.ABS_MT_TRACKING_ID, *rm.touch_trackid),
-
-        # pen inputs
+    )
+    inputs = touch_inputs + (
         (libevdev.EV_ABS.ABS_X, *rm.pen_x), # cyttps5_mt driver
         (libevdev.EV_ABS.ABS_Y, *rm.pen_y), # cyttsp5_mt
         (libevdev.EV_ABS.ABS_PRESSURE, *rm.pen_pressure),

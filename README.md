@@ -21,7 +21,23 @@ remouse
 
 By default, `10.11.99.1` is used as the address.  Find your password in the reMarkable's [settings menu](https://remarkable.guide/guide/access/ssh.html).  On Linux (X11) or Windows, you can use the `--pressure` option for pressure support.
 
-To use the `--region` flag, you may need to install the `python3-tk` or `python3-tkinter` package with your package manager.
+On X11, `--region` may require `python3-tk` or `python3-tkinter`.
+
+## Wayland on Hyprland and Sway
+
+Run `remouse` inside your desktop session with write access to `/dev/uinput`.
+Pressure is enabled automatically. Leave the compositor's tablet mapping at
+its defaults. Monitor numbers start at zero and follow `hyprctl -j monitors`
+or the active outputs in `swaymsg -t get_outputs`.
+
+```bash
+remouse --monitor 0
+remouse --region --mode stretch
+```
+
+With `--region`, install `slurp` and drag a rectangle around the drawing area.
+The rectangle stays fixed on screen. Restart after moving the canvas or
+changing the display layout.
 
 # Examples
 
