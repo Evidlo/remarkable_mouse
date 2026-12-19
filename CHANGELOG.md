@@ -1,3 +1,7 @@
+# 7.5.0 - 2026-12-16
+- fix rM2 on software 3.27+ being detected as rM Pro (#108)
+- fix cursor stuck at top-left corner in --pressure/--evdev mode (#107, #100)
+
 # 7.4.0 - 2026-12-16
 - GNOME Settings recognizes reMarkable as a Wacom tablet in --pressure mode on Linux (#26)
 - fix hang on macOS when detecting monitors (#83)
